@@ -103,7 +103,7 @@
 
 <div class="sheet" id="sheet">
   <h3>小玄 · 设置</h3>
-  <p class="sub">电脑开着就用本地模型，不花钱；电脑关了就自动走云端免费额度。</p>
+  <p class="sub">电脑开着就走本地，不花钱；电脑关了就自动走云端免费额度。</p>
 
   <div class="seg" id="seg">
     <button data-v="auto" class="on">自动</button>
@@ -112,8 +112,8 @@
   </div>
 
   <div class="field">
-    <label>电脑地址（局域网）</label>
-    <input id="fLan" placeholder="http://192.168.10.177:8200">
+    <label>电脑地址</label>
+    <input id="fLan" placeholder="http://localhost:8200">
   </div>
 
   <div class="field">
@@ -152,12 +152,22 @@
 </div>
 
 <script>
-const DEF = { mode:'auto', lan:'http://192.168.10.177:8200', key:'', asr:'FunAudioLLM/SenseVoiceSmall', chat:'Qwen/Qwen2.5-7B-Instruct', voice:'' };
+const DEF = {
+  mode: 'auto',
+  lan: 'http://localhost:8200',
+  key: '',
+  asr: 'FunAudioLLM/SenseVoiceSmall',
+  chat: 'Qwen/Qwen2.5-7B-Instruct',
+  voice: ''
+};
+const LAN_LIST = ['http://localhost:8200', 'http://192.168.10.177:8200'];
 const API = 'https://api.siliconflow.cn/v1';
+
 let cfg = Object.assign({}, DEF, JSON.parse(localStorage.getItem('xx_cfg') || '{}'));
 let mode = 'local';
 let history = [];
 let recording = false, recorder = null, chunks = [], stream = null, busy = false;
+
 const $ = id => document.getElementById(id);
 const chat = $('chat'), hello = $('hello'), mic = $('mic'), micwrap = $('micwrap');
 const statusEl = $('status'), dot = $('dot'), modeTag = $('modeTag'), warn = $('warn');
@@ -175,8 +185,12 @@ function setMode(m){ mode=m; dot.className='dot on'+(m==='cloud'?' cloud':''); m
 function withTimeout(p, ms){ return Promise.race([p, new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]); }
 async function probeLan(){
   if (cfg.mode==='cloud') return false;
-  try { const r = await withTimeout(fetch(cfg.lan+'/api/status',{cache:'no-store'}),1500); return r.ok; }
-  catch(e){ return false; }
+  const list = [cfg.lan].concat(LAN_LIST).filter((v,i,a)=>v && a.indexOf(v)===i);
+  for (const u of list){
+    try { const r = await withTimeout(fetch(u+'/api/status',{cache:'no-store'}), 1500); if (r.ok){ cfg.lan=u; return true; } }
+    catch(e){}
+  }
+  return false;
 }
 async function refreshMode(){
   if (cfg.mode==='local'){ setMode('local'); return 'local'; }
